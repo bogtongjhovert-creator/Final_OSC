@@ -3,6 +3,7 @@ import { Mail, Printer, Download, QrCode, ArrowRight, CheckCircle, RefreshCw, Lo
 import { CompanionStatus, EventFrame, PhotoboothEvent, Session, AppSettings, EmailConfig } from '../types';
 import QRCode from 'qrcode';
 import { getOrCreateFolder, uploadPhotostripToDrive } from '../utils/googleDrive';
+import { uploadToPublicFallback } from '../utils/publicUpload';
 
 interface FinalPreviewProps {
   photostripUrl: string;
@@ -113,6 +114,17 @@ export default function FinalPreview({
           }
         } catch (err) {
           console.error('[DRIVE-PREVIEW] Google Drive auto-upload failed:', err);
+        }
+      }
+
+      // 1.5. Public anonymous upload fallback (if Google Drive is NOT enabled/connected)
+      if (!qrLink) {
+        console.log('[PUBLIC-PREVIEW] Google Drive not connected/enabled. Trying public fallback upload...');
+        try {
+          qrLink = await uploadToPublicFallback(photostripUrl);
+          console.log('[PUBLIC-PREVIEW] Successfully uploaded to public cloud fallback! Link:', qrLink);
+        } catch (err) {
+          console.error('[PUBLIC-PREVIEW] Public cloud fallback upload failed, using local companion:', err);
         }
       }
 
@@ -494,10 +506,14 @@ export default function FinalPreview({
               </span>
             </div>
 
-            <p className="text-[10px] text-blue-300 font-bold uppercase mt-3 tracking-wider">
+            <p className="text-[10px] text-blue-300 font-bold uppercase mt-3 tracking-wider text-center">
               {qrLinkUrl.includes('drive.google.com') 
                 ? 'Permanent Google Drive Link' 
-                : 'QR Link expires automatically in 24 Hours'}
+                : qrLinkUrl.includes('tmpfiles.org')
+                ? 'Cloud Link (Expires in 1 Hour - Unlimited Scans)'
+                : qrLinkUrl.includes('file.io')
+                ? 'Single-Download Cloud Link'
+                : 'QR Link (Requires Kiosk Server Link)'}
             </p>
 
             <button
